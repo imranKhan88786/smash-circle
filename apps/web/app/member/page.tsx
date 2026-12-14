@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { API_BASE_URL, SessionRecord } from '../api';
+import { API_BASE_URL, SessionRecord, TournamentRecord } from '../api';
 
 type MemberProfile = {
   id: string;
@@ -20,6 +20,7 @@ type Registration = {
 export default function MemberPage() {
   const [member, setMember] = useState<MemberProfile | null>(null);
   const [sessions, setSessions] = useState<SessionRecord[]>([]);
+  const [tournaments, setTournaments] = useState<TournamentRecord[]>([]);
   const [registrations, setRegistrations] = useState<Registration[]>([]);
   const [isRegistering, setIsRegistering] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -42,9 +43,10 @@ export default function MemberPage() {
       fetch(`${API_BASE_URL}/sessions/me/registrations`, {
         headers: { Authorization: `Bearer ${token}` },
       }),
+      fetch(`${API_BASE_URL}/public/tournaments`),
     ])
-      .then(async ([profileResponse, sessionsResponse, registrationsResponse]) => {
-        if (!profileResponse.ok || !sessionsResponse.ok || !registrationsResponse.ok) {
+      .then(async ([profileResponse, sessionsResponse, registrationsResponse, tournamentsResponse]) => {
+        if (!profileResponse.ok || !sessionsResponse.ok || !registrationsResponse.ok || !tournamentsResponse.ok) {
           throw new Error('Your sign-in has expired. Please sign in again.');
         }
         const profile: MemberProfile = await profileResponse.json();
@@ -55,6 +57,7 @@ export default function MemberPage() {
         setMember(profile);
         setSessions(await sessionsResponse.json());
         setRegistrations(await registrationsResponse.json());
+        setTournaments(await tournamentsResponse.json());
       })
       .catch((loadError) => {
         localStorage.removeItem('smash-circle-token');
@@ -193,6 +196,37 @@ export default function MemberPage() {
               );
             })}
           </div>
+        </section>
+        <section className="sessions-panel" aria-labelledby="member-tournaments-title">
+          <div className="sessions-header">
+            <div><span className="eyebrow">Competition calendar</span><h2 id="member-tournaments-title">Upcoming tournaments</h2></div>
+            <span className="session-count">{tournaments.length} upcoming</span>
+          </div>
+          {tournaments.length === 0 ? (
+            <p className="empty-state">No upcoming tournaments are listed.</p>
+          ) : (
+            <div className="session-list">
+              {tournaments.map((tournament) => (
+                <article className="session-row" key={tournament.id}>
+                  <div className="session-details">
+                    <div className="session-title-row"><h3>{tournament.title}</h3><span className="session-status">{tournament.gamesPlayed} games played</span></div>
+                    <p>{new Intl.DateTimeFormat(undefined, { dateStyle: 'full', timeStyle: 'short' }).format(new Date(tournament.startsAt))}</p>
+                    <span className="session-meta">{tournament.venue}</span>
+                    <div className="tournament-roster">
+                      <strong>Team members</strong>
+                      {tournament.teamMembers.length === 0 ? (
+                        <span>Roster to be announced</span>
+                      ) : (
+                        tournament.teamMembers.map((member) => (
+                          <span key={member.id}>{member.name} · {member.role}</span>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
         </section>
       </section>
     </main>

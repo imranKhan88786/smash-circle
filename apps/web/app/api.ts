@@ -20,6 +20,43 @@ export type SessionRecord = {
   status: 'scheduled' | 'cancelled';
 };
 
+export type TournamentTeamMember = {
+  id: string;
+  name: string;
+  role: string;
+};
+
+export type TournamentRecord = {
+  id: string;
+  title: string;
+  venue: string;
+  startsAt: string;
+  endsAt: string;
+  gamesPlayed: number;
+  status: 'upcoming' | 'completed' | 'cancelled';
+  teamMembers: TournamentTeamMember[];
+};
+
+export type DailyGamePlayer = {
+  id: string;
+  name: string;
+  memberType: 'member' | 'non_member';
+  paymentStatus: 'paid' | 'unpaid';
+};
+
+export type DailyGameRecord = {
+  id: string;
+  gameDate: string;
+  gameTime: string;
+  courtCharges: number[];
+  shuttleCost: number;
+  totalCost: number;
+  perPersonCost: number;
+  postedAt: string | null;
+  players: DailyGamePlayer[];
+  message: string;
+};
+
 export const defaultContent: SiteContent = {
   clubName: 'Smash Circle',
   headline: 'Find your next game',

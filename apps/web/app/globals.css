@@ -427,13 +427,20 @@ p {
 }
 
 .form-field input,
-.form-field textarea {
+.form-field textarea,
+.form-field select {
   width: 100%;
   border-radius: 4px;
   border: 1px solid var(--panel-border);
   background: #fbfcfa;
   color: var(--text);
   padding: 12px 14px;
+}
+
+.form-field select {
+  min-height: 42px;
+  background: #fff;
+  color: #1f2937;
 }
 
 .form-field textarea {
@@ -676,6 +683,11 @@ button:disabled {
   color: #186b35;
 }
 
+.request-status.rejected {
+  background: rgba(239, 68, 68, 0.1);
+  color: #8d2929;
+}
+
 .notification-item {
   flex-direction: column;
   gap: 4px;
@@ -728,6 +740,81 @@ button:disabled {
 
 .session-actions {
   flex-shrink: 0;
+}
+
+.daily-game-player-controls,
+.daily-game-player-list,
+.cost-preview {
+  display: grid;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.player-selector {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.player-selector button {
+  background: rgba(148, 163, 184, 0.12);
+  color: var(--text);
+  border: 1px solid var(--panel-border);
+}
+
+.player-selector button.selected {
+  background: #eff8d7;
+  color: #496722;
+  border-color: #496722;
+}
+
+.guest-player-row,
+.daily-game-player {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.guest-player-row input {
+  flex: 1;
+  min-height: 42px;
+  border: 1px solid var(--panel-border);
+  border-radius: 4px;
+  padding: 10px 12px;
+}
+
+.daily-game-player {
+  padding: 12px;
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+}
+
+.daily-game-player > strong {
+  min-width: 150px;
+}
+
+.daily-game-player .form-field {
+  flex: 1;
+}
+
+.cost-preview {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 12px;
+  border-radius: 10px;
+  background: rgba(148, 163, 184, 0.08);
+  font-weight: 700;
+}
+
+.daily-game-message {
+  margin-top: 14px;
+  padding: 14px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.55);
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: inherit;
+  font-size: 0.88rem;
 }
 
 .secondary-button {
@@ -911,6 +998,18 @@ button:disabled {
 .public-session-list {
   display: grid;
   gap: 8px;
+}
+
+.tournament-roster {
+  display: grid;
+  gap: 4px;
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.tournament-roster strong {
+  color: var(--text);
 }
 
 .public-session {

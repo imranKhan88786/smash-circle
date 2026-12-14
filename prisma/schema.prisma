@@ -92,3 +92,49 @@ model SiteContent {
   schedule    String   @default("Upcoming sessions")
   updatedAt   DateTime @updatedAt
 }
+
+model Tournament {
+  id            String                  @id @default(cuid())
+  title         String
+  venue         String
+  startsAt      DateTime
+  endsAt        DateTime
+  gamesPlayed   Int                     @default(0)
+  status        String                  @default("upcoming")
+  createdAt     DateTime                @default(now())
+  updatedAt     DateTime                @updatedAt
+  teamMembers   TournamentTeamMember[]
+}
+
+model TournamentTeamMember {
+  id           String     @id @default(cuid())
+  tournamentId String
+  name         String
+  role         String     @default("Player")
+  createdAt    DateTime   @default(now())
+  tournament   Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+}
+
+model DailyGame {
+  id            String           @id @default(cuid())
+  gameDate      DateTime
+  gameTime      String
+  courtCharges  Int[]
+  shuttleCost   Int
+  totalCost     Int
+  perPersonCost Float
+  postedAt      DateTime?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  players       DailyGamePlayer[]
+}
+
+model DailyGamePlayer {
+  id            String    @id @default(cuid())
+  dailyGameId   String
+  name          String
+  memberType    String
+  paymentStatus String
+  createdAt     DateTime  @default(now())
+  dailyGame     DailyGame @relation(fields: [dailyGameId], references: [id], onDelete: Cascade)
+}

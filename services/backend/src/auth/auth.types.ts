@@ -28,6 +28,11 @@ export type LoginDto = {
   password: string;
 };
 
+export type UpdateUserDto = {
+  role?: UserRole;
+  status?: 'active' | 'inactive';
+};
+
 export type RequestAccessDto = {
   fullName: string;
   email: string;

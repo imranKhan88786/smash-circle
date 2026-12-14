@@ -3,6 +3,7 @@ import {
   ConflictException,
   Injectable,
   OnModuleInit,
+  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from 'crypto';
@@ -17,6 +18,7 @@ import {
   RegisterDto,
   RequestAccessDto,
   SafeUser,
+  UpdateUserDto,
 } from './auth.types';
 
 @Injectable()
@@ -98,7 +100,12 @@ export class AuthService implements OnModuleInit {
       },
     });
 
-    if (!user || !this.verifyPassword(dto.password, user.passwordHash) || user.status !== 'active') {
+    if (
+      !user ||
+      user.deletedAt ||
+      !this.verifyPassword(dto.password, user.passwordHash) ||
+      user.status !== 'active'
+    ) {
       throw new UnauthorizedException('Invalid credentials');
     }
 
@@ -135,7 +142,7 @@ export class AuthService implements OnModuleInit {
     }
 
     const user = await this.prisma.user.findUnique({ where: { id: subject } });
-    if (!user || user.status !== 'active') {
+    if (!user || user.deletedAt || user.status !== 'active') {
       throw new UnauthorizedException('User not found');
     }
 
@@ -206,12 +213,80 @@ export class AuthService implements OnModuleInit {
     return request;
   }
 
+  async rejectAccessRequest(id: string): Promise<AccessRequestRecord> {
+    const request = this.accessRequests.find((item) => item.id === id);
+    if (!request) {
+      throw new BadRequestException('Access request not found');
+    }
+
+    request.status = 'rejected';
+    return request;
+  }
+
   listAccessRequests(): AccessRequestRecord[] {
     return this.accessRequests;
   }
 
   listNotifications(): NotificationRecord[] {
     return this.notifications;
+  }
+
+  async listUsers(): Promise<SafeUser[]> {
+    const users = await this.prisma.user.findMany({
+      where: { deletedAt: null },
+      orderBy: { createdAt: 'desc' },
+    });
+    return users.map((user) => this.toSafeUser(user));
+  }
+
+  async updateUser(id: string, dto: UpdateUserDto): Promise<SafeUser> {
+    const user = await this.prisma.user.findUnique({ where: { id } });
+    if (!user || user.deletedAt) {
+      throw new NotFoundException('User not found');
+    }
+
+    if (dto.role !== undefined && !Object.values(UserRole).includes(dto.role)) {
+      throw new BadRequestException('User role is invalid');
+    }
+    if (
+      dto.status !== undefined &&
+      dto.status !== 'active' &&
+      dto.status !== 'inactive'
+    ) {
+      throw new BadRequestException('User status is invalid');
+    }
+
+    if (this.isDefaultAdminIdentity(user.username, user.email)) {
+      throw new BadRequestException('The default admin account cannot be changed');
+    }
+
+    const updated = await this.prisma.user.update({
+      where: { id },
+      data: {
+        role: dto.role ?? user.role,
+        status: dto.status ?? user.status,
+      },
+    });
+    return this.toSafeUser(updated);
+  }
+
+  async deleteUser(id: string, currentUserId: string): Promise<void> {
+    if (id === currentUserId) {
+      throw new BadRequestException('You cannot delete your own account');
+    }
+
+    const user = await this.prisma.user.findUnique({ where: { id } });
+    if (!user || user.deletedAt) {
+      throw new NotFoundException('User not found');
+    }
+    if (this.isDefaultAdminIdentity(user.username, user.email)) {
+      throw new BadRequestException('The default admin account cannot be deleted');
+    }
+
+    await this.prisma.user.update({
+      where: { id },
+      data: { deletedAt: new Date(), status: 'inactive' },
+    });
   }
 
   private isDefaultAdminIdentity(username: string, email: string): boolean {

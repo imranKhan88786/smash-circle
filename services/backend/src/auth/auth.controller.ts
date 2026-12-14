@@ -1,4 +1,13 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { AuthGuard } from './auth.guard';
 import { AuthService } from './auth.service';
 import {
@@ -9,6 +18,7 @@ import {
   RegisterDto,
   RequestAccessDto,
   SafeUser,
+  UpdateUserDto,
 } from './auth.types';
 import { CurrentUser } from './current-user.decorator';
 import { Roles } from './roles.decorator';
@@ -48,11 +58,45 @@ export class AuthController {
     return this.authService.approveAccessRequest(id);
   }
 
+  @Post('access-requests/:id/reject')
+  @UseGuards(AuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)
+  rejectAccessRequest(@Param('id') id: string): Promise<AccessRequestRecord> {
+    return this.authService.rejectAccessRequest(id);
+  }
+
   @Get('notifications')
   @UseGuards(AuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)
   listNotifications(): NotificationRecord[] {
     return this.authService.listNotifications();
+  }
+
+  @Get('users')
+  @UseGuards(AuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)
+  listUsers(): Promise<SafeUser[]> {
+    return this.authService.listUsers();
+  }
+
+  @Patch('users/:id')
+  @UseGuards(AuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)
+  updateUser(
+    @Param('id') id: string,
+    @Body() dto: UpdateUserDto,
+  ): Promise<SafeUser> {
+    return this.authService.updateUser(id, dto);
+  }
+
+  @Delete('users/:id')
+  @UseGuards(AuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)
+  deleteUser(
+    @Param('id') id: string,
+    @CurrentUser() user: SafeUser,
+  ): Promise<void> {
+    return this.authService.deleteUser(id, user.id);
   }
 
   @Get('me')

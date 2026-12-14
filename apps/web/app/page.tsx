@@ -3,7 +3,13 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { API_BASE_URL, defaultContent, SessionRecord, SiteContent } from './api';
+import {
+  API_BASE_URL,
+  defaultContent,
+  SessionRecord,
+  SiteContent,
+  TournamentRecord,
+} from './api';
 
 export default function HomePage() {
   const router = useRouter();
@@ -13,6 +19,7 @@ export default function HomePage() {
   const [siteContent, setSiteContent] = useState<SiteContent>(defaultContent);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [sessions, setSessions] = useState<SessionRecord[]>([]);
+  const [tournaments, setTournaments] = useState<TournamentRecord[]>([]);
   const [scheduleLoading, setScheduleLoading] = useState(true);
   const [scheduleError, setScheduleError] = useState('');
   const [contentError, setContentError] = useState('');
@@ -53,7 +60,19 @@ export default function HomePage() {
       }
     };
 
-    void Promise.all([loadSiteContent(), loadSchedule()]);
+    const loadTournaments = async () => {
+      try {
+        const response = await fetch(`${API_BASE_URL}/public/tournaments`);
+        if (!response.ok) {
+          throw new Error('Upcoming tournaments are temporarily unavailable.');
+        }
+        setTournaments(await response.json());
+      } catch {
+        setTournaments([]);
+      }
+    };
+
+    void Promise.all([loadSiteContent(), loadSchedule(), loadTournaments()]);
   }, []);
 
   const handleSubmit = async (event: FormEvent) => {
@@ -260,6 +279,49 @@ export default function HomePage() {
                 </article>
               ))}
             </div>
+          </section>
+          <section className="public-schedule" aria-labelledby="tournaments-title">
+            <div className="public-section-heading">
+              <div>
+                <span className="eyebrow">Competitive play</span>
+                <h2 id="tournaments-title">Upcoming tournaments</h2>
+              </div>
+              <span className="session-count">{tournaments.length} upcoming</span>
+            </div>
+            {tournaments.length === 0 ? (
+              <p className="empty-state">No upcoming tournaments are listed.</p>
+            ) : (
+              <div className="public-session-list">
+                {tournaments.map((tournament) => (
+                  <article className="public-session-card" key={tournament.id}>
+                    <div>
+                      <strong>{tournament.title}</strong>
+                      <p>
+                        {new Intl.DateTimeFormat(undefined, {
+                          dateStyle: 'full',
+                          timeStyle: 'short',
+                        }).format(new Date(tournament.startsAt))}
+                      </p>
+                      <span className="session-meta">
+                        {tournament.venue} · {tournament.gamesPlayed} games played
+                      </span>
+                    </div>
+                    <div className="tournament-roster">
+                      <strong>Team members</strong>
+                      {tournament.teamMembers.length === 0 ? (
+                        <span>Roster to be announced</span>
+                      ) : (
+                        tournament.teamMembers.map((member) => (
+                          <span key={member.id}>
+                            {member.name} · {member.role}
+                          </span>
+                        ))
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
           </section>
         </section>
 

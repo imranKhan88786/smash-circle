@@ -23,8 +23,8 @@ describe('SessionsService', () => {
     id: 'session-id',
     title: 'Open play',
     courtName: 'Court 1',
-    startsAt: new Date('2026-11-06T18:00:00.000Z'),
-    endsAt: new Date('2026-11-06T20:00:00.000Z'),
+    startsAt: new Date('2099-11-06T18:00:00.000Z'),
+    endsAt: new Date('2099-11-06T20:00:00.000Z'),
     capacity: 12,
     status: 'scheduled',
     createdAt: new Date('2026-11-05T12:00:00.000Z'),
@@ -57,8 +57,8 @@ describe('SessionsService', () => {
   const sessionInput = {
     title: 'Open play',
     courtName: 'Court 1',
-    startsAt: '2026-11-06T18:00:00.000Z',
-    endsAt: '2026-11-06T20:00:00.000Z',
+    startsAt: '2099-11-06T18:00:00.000Z',
+    endsAt: '2099-11-06T20:00:00.000Z',
     capacity: 12,
   };
 
