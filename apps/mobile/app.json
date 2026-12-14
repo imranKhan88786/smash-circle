@@ -1,0 +1,16 @@
+{
+  "expo": {
+    "name": "Smash Circle",
+    "slug": "smash-circle",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "assetBundlePatterns": ["**/*"],
+    "android": {
+      "package": "com.smashcircle.app"
+    },
+    "ios": {
+      "bundleIdentifier": "com.smashcircle.app"
+    }
+  }
+}

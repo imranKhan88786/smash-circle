@@ -1,0 +1,94 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  username      String    @unique
+  email         String    @unique
+  passwordHash  String
+  fullName      String
+  role          String
+  status        String    @default("active")
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  deletedAt     DateTime?
+  memberships   Membership[]
+  notifications Notification[]
+}
+
+model Club {
+  id          String      @id @default(cuid())
+  name        String
+  slug        String      @unique
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  memberships Membership[]
+  sessions    Session[]
+}
+
+model Membership {
+  id        String    @id @default(cuid())
+  userId    String
+  clubId    String
+  status    String    @default("active")
+  joinedAt  DateTime  @default(now())
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  user      User      @relation(fields: [userId], references: [id])
+  club      Club      @relation(fields: [clubId], references: [id])
+
+  @@unique([userId, clubId])
+}
+
+model Session {
+  id             String            @id @default(cuid())
+  clubId         String
+  title          String
+  courtName      String
+  startsAt       DateTime
+  endsAt         DateTime
+  capacity       Int
+  status         String            @default("scheduled")
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  club           Club              @relation(fields: [clubId], references: [id])
+  registrations  SessionRegistration[]
+}
+
+model SessionRegistration {
+  id        String   @id @default(cuid())
+  sessionId String
+  memberId  String
+  status    String   @default("registered")
+  createdAt DateTime @default(now())
+  session   Session  @relation(fields: [sessionId], references: [id])
+
+  @@unique([sessionId, memberId])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  message   String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id])
+}
+
+model SiteContent {
+  id          String   @id @default("default")
+  clubName    String   @default("Smash Circle")
+  headline    String   @default("Find your next game")
+  tagline     String   @default("Great games start here. Explore upcoming sessions and join us on court.")
+  announcement String  @default("Tournament info: Saturday doubles is open for sign-ups.")
+  status      String   @default("Open for play")
+  schedule    String   @default("Upcoming sessions")
+  updatedAt   DateTime @updatedAt
+}
