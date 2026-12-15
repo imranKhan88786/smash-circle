@@ -8,6 +8,14 @@ export type SiteContentRecord = {
   announcement: string;
   status: string;
   schedule: string;
+  heroImageUrl: string | null;
+};
+
+export type UploadedImage = {
+  buffer: Buffer;
+  mimetype: string;
+  originalname: string;
+  size: number;
 };
 
 const DEFAULT_CONTENT: SiteContentRecord = {
@@ -17,9 +25,33 @@ const DEFAULT_CONTENT: SiteContentRecord = {
   announcement: 'Tournament info: Saturday doubles is open for sign-ups.',
   status: 'Open for play',
   schedule: 'Upcoming sessions',
+  heroImageUrl: null,
 };
 
-const CONTENT_FIELDS = Object.keys(DEFAULT_CONTENT) as (keyof SiteContentRecord)[];
+const DEFAULT_DB_CONTENT = {
+  clubName: DEFAULT_CONTENT.clubName,
+  headline: DEFAULT_CONTENT.headline,
+  tagline: DEFAULT_CONTENT.tagline,
+  announcement: DEFAULT_CONTENT.announcement,
+  status: DEFAULT_CONTENT.status,
+  schedule: DEFAULT_CONTENT.schedule,
+};
+
+const CONTENT_FIELDS: (keyof Omit<SiteContentRecord, 'heroImageUrl'>)[] = [
+  'clubName',
+  'headline',
+  'tagline',
+  'announcement',
+  'status',
+  'schedule',
+];
+
+const ALLOWED_IMAGE_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+]);
+const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 
 @Injectable()
 export class SiteContentService {
@@ -28,7 +60,7 @@ export class SiteContentService {
   async getContent(): Promise<SiteContentRecord> {
     const content = await this.prisma.siteContent.upsert({
       where: { id: 'default' },
-      create: { id: 'default', ...DEFAULT_CONTENT },
+      create: { id: 'default', ...DEFAULT_DB_CONTENT },
       update: {},
     });
     return this.toRecord(content);
@@ -47,13 +79,69 @@ export class SiteContentService {
 
     const content = await this.prisma.siteContent.upsert({
       where: { id: 'default' },
-      create: { id: 'default', ...DEFAULT_CONTENT, ...updates },
+      create: { id: 'default', ...DEFAULT_DB_CONTENT, ...updates },
       update: updates,
     });
     return this.toRecord(content);
   }
 
-  private toRecord(content: Partial<SiteContentRecord>): SiteContentRecord {
+  async uploadImage(file: UploadedImage): Promise<SiteContentRecord> {
+    if (!file?.buffer?.length) {
+      throw new BadRequestException('An image file is required');
+    }
+    if (!ALLOWED_IMAGE_TYPES.has(file.mimetype)) {
+      throw new BadRequestException('Only JPEG, PNG, and WebP images are supported');
+    }
+    if (file.size > MAX_IMAGE_SIZE) {
+      throw new BadRequestException('Image must be 5 MB or smaller');
+    }
+    const imageBytes = Uint8Array.from(file.buffer);
+
+    const content = await this.prisma.siteContent.upsert({
+      where: { id: 'default' },
+      create: {
+        id: 'default',
+        ...DEFAULT_DB_CONTENT,
+        heroImageBytes: imageBytes,
+        heroImageMime: file.mimetype,
+      },
+      update: {
+        heroImageBytes: imageBytes,
+        heroImageMime: file.mimetype,
+      },
+    });
+    return this.toRecord(content);
+  }
+
+  async deleteImage(): Promise<SiteContentRecord> {
+    const content = await this.prisma.siteContent.upsert({
+      where: { id: 'default' },
+      create: {
+        id: 'default',
+        ...DEFAULT_DB_CONTENT,
+        heroImageBytes: null,
+        heroImageMime: null,
+      },
+      update: {
+        heroImageBytes: null,
+        heroImageMime: null,
+      },
+    });
+    return this.toRecord(content);
+  }
+
+  private toRecord(content: {
+    clubName?: string | null;
+    headline?: string | null;
+    tagline?: string | null;
+    announcement?: string | null;
+    status?: string | null;
+    schedule?: string | null;
+    heroImageBytes?: Uint8Array | null;
+    heroImageMime?: string | null;
+  }): SiteContentRecord {
+    const heroImageBytes = content.heroImageBytes;
+    const heroImageMime = content.heroImageMime;
     return {
       clubName: content.clubName ?? DEFAULT_CONTENT.clubName,
       headline: content.headline ?? DEFAULT_CONTENT.headline,
@@ -61,6 +149,10 @@ export class SiteContentService {
       announcement: content.announcement ?? DEFAULT_CONTENT.announcement,
       status: content.status ?? DEFAULT_CONTENT.status,
       schedule: content.schedule ?? DEFAULT_CONTENT.schedule,
+      heroImageUrl:
+        heroImageBytes && heroImageMime
+          ? `data:${heroImageMime};base64,${Buffer.from(heroImageBytes).toString('base64')}`
+          : null,
     };
   }
 }

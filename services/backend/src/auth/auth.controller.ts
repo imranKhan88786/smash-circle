@@ -85,8 +85,9 @@ export class AuthController {
   updateUser(
     @Param('id') id: string,
     @Body() dto: UpdateUserDto,
+    @CurrentUser() user: SafeUser,
   ): Promise<SafeUser> {
-    return this.authService.updateUser(id, dto);
+    return this.authService.updateUser(id, dto, user.id);
   }
 
   @Delete('users/:id')

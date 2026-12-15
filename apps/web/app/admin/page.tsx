@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useEffect, useState } from 'react';
+import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   API_BASE_URL,
@@ -115,6 +115,7 @@ export default function AdminPage() {
   const [siteContent, setSiteContent] = useState<SiteContent>(defaultContent);
   const [saved, setSaved] = useState(false);
   const [isSavingContent, setIsSavingContent] = useState(false);
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [contentError, setContentError] = useState('');
   const [sessions, setSessions] = useState<SessionRecord[]>([]);
   const [sessionForm, setSessionForm] = useState<SessionForm>(emptySessionForm);
@@ -122,6 +123,7 @@ export default function AdminPage() {
   const [sessionError, setSessionError] = useState('');
   const [isSavingSession, setIsSavingSession] = useState(false);
   const [accessRequests, setAccessRequests] = useState<AccessRequestData[]>([]);
+  const [accessRequestError, setAccessRequestError] = useState('');
   const [notifications, setNotifications] = useState<NotificationData[]>([]);
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [userError, setUserError] = useState('');
@@ -138,6 +140,10 @@ export default function AdminPage() {
   const [dailyGameNotice, setDailyGameNotice] = useState('');
   const [isSavingDailyGame, setIsSavingDailyGame] = useState(false);
   const [editingDailyGameId, setEditingDailyGameId] = useState<string | null>(null);
+  const [activeView, setActiveView] = useState<'admin' | 'customer'>('admin');
+  const [activeAdminTab, setActiveAdminTab] = useState<
+    'home' | 'website' | 'requests' | 'users' | 'sessions' | 'daily-games' | 'tournaments'
+  >('home');
 
   useEffect(() => {
     const token = localStorage.getItem('smash-circle-token');
@@ -215,6 +221,73 @@ export default function AdminPage() {
       setContentError(saveError instanceof Error ? saveError.message : 'Unable to save website content.');
     } finally {
       setIsSavingContent(false);
+    }
+  };
+
+  const handleImageUpload = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    const token = localStorage.getItem('smash-circle-token');
+    setContentError('');
+    setIsUploadingImage(true);
+    try {
+      const formData = new FormData();
+      formData.append('image', file);
+      const response = await fetch(`${API_BASE_URL}/site-content/image`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: formData,
+      });
+      const payload = await response.json();
+      if (!response.ok) {
+        throw new Error(
+          typeof payload.message === 'string'
+            ? payload.message
+            : 'Unable to upload the image.',
+        );
+      }
+      setSiteContent({ ...defaultContent, ...payload });
+      setSaved(true);
+      window.setTimeout(() => setSaved(false), 1800);
+    } catch (uploadError) {
+      setContentError(
+        uploadError instanceof Error
+          ? uploadError.message
+          : 'Unable to upload the image.',
+      );
+    } finally {
+      setIsUploadingImage(false);
+      event.target.value = '';
+    }
+  };
+
+  const handleDeleteImage = async () => {
+    const token = localStorage.getItem('smash-circle-token');
+    setContentError('');
+    setIsUploadingImage(true);
+    try {
+      const response = await fetch(`${API_BASE_URL}/site-content/image`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const payload = await response.json();
+      if (!response.ok) {
+        throw new Error(
+          typeof payload.message === 'string'
+            ? payload.message
+            : 'Unable to remove the image.',
+        );
+      }
+      setSiteContent({ ...defaultContent, ...payload });
+    } catch (deleteError) {
+      setContentError(
+        deleteError instanceof Error
+          ? deleteError.message
+          : 'Unable to remove the image.',
+      );
+    } finally {
+      setIsUploadingImage(false);
     }
   };
 
@@ -311,29 +384,39 @@ export default function AdminPage() {
     status: 'approved' | 'rejected',
   ) => {
     const token = localStorage.getItem('smash-circle-token');
-    const response = await fetch(
-      `${API_BASE_URL}/auth/access-requests/${requestId}/${status === 'approved' ? 'approve' : 'reject'}`,
-      {
-        method: 'POST',
+    setAccessRequestError('');
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/auth/access-requests/${requestId}/${status === 'approved' ? 'approve' : 'reject'}`,
+        {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+        },
+      );
+      const payload = await response.json();
+      if (!response.ok) {
+        throw new Error(
+          typeof payload.message === 'string'
+            ? payload.message
+            : `Unable to ${status === 'approved' ? 'approve' : 'reject'} this access request.`,
+        );
+      }
+      setAccessRequests((current) =>
+        current.map((item) => (item.id === payload.id ? payload : item)),
+      );
+
+      const refreshedNotifications = await fetch(`${API_BASE_URL}/auth/notifications`, {
         headers: { Authorization: `Bearer ${token}` },
-      },
-    );
-
-    if (!response.ok) {
-      setSessionError(`Unable to ${status === 'approved' ? 'approve' : 'reject'} this access request.`);
-      return;
-    }
-
-    const updatedRequest = await response.json();
-    setAccessRequests((current) =>
-      current.map((item) => (item.id === updatedRequest.id ? updatedRequest : item)),
-    );
-
-    const refreshedNotifications = await fetch(`${API_BASE_URL}/auth/notifications`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    if (refreshedNotifications.ok) {
-      setNotifications(await refreshedNotifications.json());
+      });
+      if (refreshedNotifications.ok) {
+        setNotifications(await refreshedNotifications.json());
+      }
+    } catch (requestError) {
+      setAccessRequestError(
+        requestError instanceof Error
+          ? requestError.message
+          : 'Unable to update this access request.',
+      );
     }
   };
 
@@ -564,7 +647,12 @@ export default function AdminPage() {
         {
           id: account.id,
           name: account.fullName,
-          memberType: account.role === 'MEMBER' ? 'member' : 'non_member',
+          memberType:
+            account.role === 'MEMBER' ||
+            account.role === 'ADMIN' ||
+            account.role === 'SUPER_ADMIN'
+              ? 'member'
+              : 'non_member',
           paymentStatus: 'paid',
         },
       ];
@@ -786,11 +874,69 @@ export default function AdminPage() {
             <span className="eyebrow">Welcome back</span>
             <h1>{user.fullName}</h1>
           </div>
-          <button type="button" className="logout-button" onClick={handleLogout}>
-            Logout
-          </button>
+          <div className="admin-header-actions">
+            <div className="auth-switch admin-view-switch" role="tablist" aria-label="Dashboard view">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeView === 'admin'}
+                className={activeView === 'admin' ? 'selected' : ''}
+                onClick={() => setActiveView('admin')}
+              >
+                Admin
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeView === 'customer'}
+                className={activeView === 'customer' ? 'selected' : ''}
+                onClick={() => setActiveView('customer')}
+              >
+                Customer app
+              </button>
+            </div>
+            <button type="button" className="logout-button" onClick={handleLogout}>
+              Logout
+            </button>
+          </div>
         </div>
 
+        {activeView === 'admin' ? (
+          <>
+        <nav className="admin-tab-nav" aria-label="Admin sections">
+          {[
+            ['home', 'Home'],
+            ['website', 'Website'],
+            ['requests', 'Requests'],
+            ['users', 'Users'],
+            ['sessions', 'Sessions'],
+            ['daily-games', 'Daily calculation'],
+            ['tournaments', 'Tournaments'],
+          ].map(([id, label]) => (
+            <button
+              type="button"
+              key={id}
+              className={activeAdminTab === id ? 'selected' : ''}
+              onClick={() =>
+                setActiveAdminTab(
+                  id as
+                    | 'home'
+                    | 'website'
+                    | 'requests'
+                    | 'users'
+                    | 'sessions'
+                    | 'daily-games'
+                    | 'tournaments',
+                )
+              }
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+
+        {activeAdminTab === 'home' ? (
+          <>
         <div className="stats-grid">
           <div className="stat-card">
             <span>Role</span>
@@ -809,7 +955,11 @@ export default function AdminPage() {
             <strong>{user.status}</strong>
           </div>
         </div>
+          </>
+        ) : null}
 
+        {activeAdminTab === 'website' ? (
+          <>
         <div className="editor-panel">
           <h2>Website content</h2>
           <div className="form-grid">
@@ -867,6 +1017,33 @@ export default function AdminPage() {
                 }
               />
             </label>
+            <div className="form-field full-width">
+              <span>Customer homepage image</span>
+              {siteContent.heroImageUrl ? (
+                <img
+                  className="admin-image-preview"
+                  src={siteContent.heroImageUrl}
+                  alt="Customer homepage preview"
+                />
+              ) : null}
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handleImageUpload}
+                disabled={isUploadingImage}
+              />
+              <small>JPEG, PNG or WebP, up to 5 MB.</small>
+              {siteContent.heroImageUrl ? (
+                <button
+                  className="secondary-button"
+                  type="button"
+                  onClick={handleDeleteImage}
+                  disabled={isUploadingImage}
+                >
+                  Remove image
+                </button>
+              ) : null}
+            </div>
           </div>
 
           <div className="admin-actions">
@@ -876,7 +1053,11 @@ export default function AdminPage() {
           </div>
           {contentError ? <div className="error-box" role="alert">{contentError}</div> : null}
         </div>
+          </>
+        ) : null}
 
+        {activeAdminTab === 'requests' ? (
+          <>
         <section className="editor-panel access-requests-panel">
           <div className="sessions-header">
             <div>
@@ -885,6 +1066,11 @@ export default function AdminPage() {
             </div>
             <span className="session-count">{accessRequests.filter((item) => item.status === 'pending').length} pending</span>
           </div>
+          {accessRequestError ? (
+            <div className="error-box" role="alert">
+              {accessRequestError}
+            </div>
+          ) : null}
 
           <div className="notification-list">
             {notifications.length === 0 ? (
@@ -926,7 +1112,11 @@ export default function AdminPage() {
             )}
           </div>
         </section>
+          </>
+        ) : null}
 
+        {activeAdminTab === 'users' ? (
+          <>
         <section className="editor-panel">
           <div className="sessions-header">
             <div>
@@ -952,7 +1142,9 @@ export default function AdminPage() {
                       <span>Role</span>
                       <select
                         value={account.role}
-                        disabled={account.username === 'imran'}
+                        disabled={
+                          account.username === 'imran' || account.id === user?.id
+                        }
                         onChange={(event) =>
                           handleUpdateUser(account.id, { role: event.target.value })
                         }
@@ -965,7 +1157,9 @@ export default function AdminPage() {
                     <button
                       type="button"
                       className="secondary-button"
-                      disabled={account.username === 'imran'}
+                      disabled={
+                        account.username === 'imran' || account.id === user?.id
+                      }
                       onClick={() =>
                         handleUpdateUser(account.id, {
                           status: account.status === 'active' ? 'inactive' : 'active',
@@ -988,7 +1182,11 @@ export default function AdminPage() {
             )}
           </div>
         </section>
+          </>
+        ) : null}
 
+        {activeAdminTab === 'sessions' ? (
+          <>
         <section className="sessions-panel" aria-labelledby="sessions-heading">
           <div className="sessions-header">
             <div>
@@ -1135,7 +1333,11 @@ export default function AdminPage() {
             )}
           </div>
         </section>
+          </>
+        ) : null}
 
+        {activeAdminTab === 'daily-games' ? (
+          <>
         <section className="sessions-panel" aria-labelledby="daily-games-heading">
           <div className="sessions-header">
             <div>
@@ -1380,7 +1582,11 @@ export default function AdminPage() {
             )}
           </div>
         </section>
+          </>
+        ) : null}
 
+        {activeAdminTab === 'tournaments' ? (
+          <>
         <section className="sessions-panel" aria-labelledby="tournaments-heading">
           <div className="sessions-header">
             <div>
@@ -1564,6 +1770,19 @@ export default function AdminPage() {
             )}
           </div>
         </section>
+          </>
+        ) : null}
+
+          </>
+        ) : (
+          <section className="customer-preview-panel" aria-label="Customer-facing app preview">
+            <iframe
+              className="customer-preview-frame"
+              src="/customer"
+              title="Customer-facing Smash Circle app"
+            />
+          </section>
+        )}
 
       </section>
     </main>

@@ -111,9 +111,14 @@ describe('AuthService', () => {
     };
     const service = new AuthService(prisma as never);
 
-    await expect(service.updateUser('member-id', { role: UserRole.ADMIN })).resolves.toEqual(
+    await expect(
+      service.updateUser('member-id', { role: UserRole.ADMIN }, 'admin-id'),
+    ).resolves.toEqual(
       expect.objectContaining({ role: UserRole.ADMIN }),
     );
+    await expect(
+      service.updateUser('member-id', { status: 'inactive' }, 'member-id'),
+    ).rejects.toThrow('You cannot change your own role or status');
     await expect(service.deleteUser('member-id', 'admin-id')).resolves.toBeUndefined();
     expect(users[0].deletedAt).toBeInstanceOf(Date);
     expect(users[0].status).toBe('inactive');

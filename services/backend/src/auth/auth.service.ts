@@ -21,14 +21,36 @@ import {
   UpdateUserDto,
 } from './auth.types';
 
+const PLAYER_ACCOUNT_NAMES = [
+  'Reshma',
+  'Vijay',
+  'Archit',
+  'Rajeev',
+  'Anoop',
+  'Pankaj',
+  'Yuvi',
+  'Jagadeesh',
+  'Meghana',
+  'Imran',
+  'Fazil',
+  'Ravi',
+  'Santosh',
+  'Santu',
+  'Thasvanth',
+  'Sukumar',
+  'Anusha',
+] as const;
+
+const ADMIN_PLAYER_NAMES = new Set(['Reshma', 'Santosh', 'Santu']);
+
 @Injectable()
 export class AuthService implements OnModuleInit {
   private readonly jwtSecret = process.env.JWT_SECRET ?? 'smash-circle-dev-secret';
   private readonly defaultAdmin = {
     username: 'imran',
     email: 'imran@smashcircle.io',
-    fullName: 'Imran Admin',
-    password: 'admin',
+    fullName: 'Imran',
+    password: 'imran',
   } as const;
   private readonly accessRequests: AccessRequestRecord[] = [];
   private readonly notifications: NotificationRecord[] = [];
@@ -54,6 +76,12 @@ export class AuthService implements OnModuleInit {
         passwordHash: this.hashPassword(this.defaultAdmin.password),
       },
     });
+
+    await Promise.all(
+      PLAYER_ACCOUNT_NAMES.filter(
+        (name) => name.toLowerCase() !== this.defaultAdmin.username,
+      ).map((name) => this.ensurePlayerAccount(name)),
+    );
   }
 
   async register(dto: RegisterDto): Promise<AuthResponse> {
@@ -239,10 +267,17 @@ export class AuthService implements OnModuleInit {
     return users.map((user) => this.toSafeUser(user));
   }
 
-  async updateUser(id: string, dto: UpdateUserDto): Promise<SafeUser> {
+  async updateUser(
+    id: string,
+    dto: UpdateUserDto,
+    currentUserId?: string,
+  ): Promise<SafeUser> {
     const user = await this.prisma.user.findUnique({ where: { id } });
     if (!user || user.deletedAt) {
       throw new NotFoundException('User not found');
+    }
+    if (id === currentUserId && (dto.role !== undefined || dto.status !== undefined)) {
+      throw new BadRequestException('You cannot change your own role or status');
     }
 
     if (dto.role !== undefined && !Object.values(UserRole).includes(dto.role)) {
@@ -298,6 +333,33 @@ export class AuthService implements OnModuleInit {
       normalizedEmail === this.defaultAdmin.email ||
       normalizedEmail === `${this.defaultAdmin.username}@smashcircle.io`
     );
+  }
+
+  private async ensurePlayerAccount(fullName: string): Promise<void> {
+    const username = fullName.toLowerCase();
+    await this.prisma.user.upsert({
+      where: { username },
+      update: {
+        email: `${username}@smashcircle.io`,
+        fullName,
+        role: ADMIN_PLAYER_NAMES.has(fullName)
+          ? UserRole.ADMIN
+          : UserRole.MEMBER,
+        status: 'active',
+        deletedAt: null,
+        passwordHash: this.hashPassword(username),
+      },
+      create: {
+        username,
+        email: `${username}@smashcircle.io`,
+        fullName,
+        role: ADMIN_PLAYER_NAMES.has(fullName)
+          ? UserRole.ADMIN
+          : UserRole.MEMBER,
+        status: 'active',
+        passwordHash: this.hashPassword(username),
+      },
+    });
   }
 
   private buildAuthResponse(user: User): AuthResponse {

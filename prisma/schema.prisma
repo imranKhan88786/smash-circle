@@ -20,6 +20,12 @@ model User {
   deletedAt     DateTime?
   memberships   Membership[]
   notifications Notification[]
+  monthlyIncomes        MonthlyIncome[]
+  monthlyParticipations MonthlyParticipation[]
+  monthlySettlements    MonthlyPlayerSettlement[]
+  monthlyPayments       Payment[]
+  monthlyRefunds        Refund[]
+  expenseAllocations    ExpenseAllocation[]
 }
 
 model Club {
@@ -90,6 +96,8 @@ model SiteContent {
   announcement String  @default("Tournament info: Saturday doubles is open for sign-ups.")
   status      String   @default("Open for play")
   schedule    String   @default("Upcoming sessions")
+  heroImageBytes Bytes?
+  heroImageMime  String?
   updatedAt   DateTime @updatedAt
 }
 
@@ -137,4 +145,215 @@ model DailyGamePlayer {
   paymentStatus String
   createdAt     DateTime  @default(now())
   dailyGame     DailyGame @relation(fields: [dailyGameId], references: [id], onDelete: Cascade)
+}
+
+model MonthlyFinance {
+  id                         String                    @id @default(cuid())
+  monthStart                 DateTime                  @unique
+  status                     String                    @default("draft")
+  openingBalancePaise        Int                       @default(0)
+  openingCashPaise           Int                       @default(0)
+  totalIncomePaise           Int                       @default(0)
+  totalExpensePaise          Int                       @default(0)
+  remainingBalancePaise      Int                       @default(0)
+  pendingCollectionsPaise    Int                       @default(0)
+  refundsPaise               Int                       @default(0)
+  closingBalancePaise        Int                       @default(0)
+  projectedExpensePaise      Int                       @default(0)
+  approvedAt                 DateTime?
+  publishedAt                DateTime?
+  closedAt                   DateTime?
+  reopenedAt                 DateTime?
+  reopenedReason             String?
+  createdById                String
+  approvedById               String?
+  closedById                 String?
+  reopenedById               String?
+  createdAt                  DateTime                  @default(now())
+  updatedAt                  DateTime                  @updatedAt
+  incomes                    MonthlyIncome[]
+  expenses                   MonthlyExpense[]
+  participations             MonthlyParticipation[]
+  projections                MonthlyProjection[]
+  settlements                MonthlyPlayerSettlement[]
+  payments                   Payment[]
+  refunds                    Refund[]
+  history                    MonthlySettlementHistory[]
+}
+
+model MonthlyIncome {
+  id                     String         @id @default(cuid())
+  monthlyFinanceId       String
+  userId                 String?
+  playerName             String?
+  sourceType             String
+  category               String
+  amountPaise            Int
+  paymentDate            DateTime
+  paymentMethod          String
+  transactionReference   String?
+  status                 String         @default("received")
+  remarks                String?
+  idempotencyKey         String?        @unique
+  createdAt              DateTime       @default(now())
+  updatedAt              DateTime       @updatedAt
+  monthlyFinance         MonthlyFinance @relation(fields: [monthlyFinanceId], references: [id], onDelete: Cascade)
+  user                   User?          @relation(fields: [userId], references: [id])
+}
+
+model MonthlyExpense {
+  id                     String               @id @default(cuid())
+  monthlyFinanceId       String
+  category               String
+  expenseDate            DateTime
+  amountPaise            Int
+  sessionId              String?
+  allocationMethod       String               @default("equal")
+  allocationRule         Json?
+  receiptUrl             String?
+  remarks                String?
+  reversedAt             DateTime?
+  reversedReason         String?
+  reversedById           String?
+  createdAt              DateTime             @default(now())
+  updatedAt              DateTime             @updatedAt
+  monthlyFinance         MonthlyFinance       @relation(fields: [monthlyFinanceId], references: [id], onDelete: Cascade)
+  allocations            ExpenseAllocation[]
+}
+
+model ExpenseAllocation {
+  id                     String         @id @default(cuid())
+  expenseId              String
+  userId                 String
+  amountPaise            Int
+  allocationMethod       String
+  details                Json?
+  createdAt              DateTime       @default(now())
+  expense                MonthlyExpense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  user                   User           @relation(fields: [userId], references: [id])
+
+  @@unique([expenseId, userId])
+}
+
+model MonthlyParticipation {
+  id                     String         @id @default(cuid())
+  monthlyFinanceId       String
+  userId                 String
+  status                 String
+  confirmedAt            DateTime?
+  overrideReason         String?
+  updatedById            String?
+  createdAt              DateTime       @default(now())
+  updatedAt              DateTime       @updatedAt
+  monthlyFinance         MonthlyFinance @relation(fields: [monthlyFinanceId], references: [id], onDelete: Cascade)
+  user                   User           @relation(fields: [userId], references: [id])
+
+  @@unique([monthlyFinanceId, userId])
+}
+
+model MonthlyProjection {
+  id                         String         @id @default(cuid())
+  monthlyFinanceId           String         @unique
+  courtBookingPaise          Int            @default(0)
+  shuttlecockPaise           Int            @default(0)
+  extraCourtPaise            Int            @default(0)
+  otherPaise                 Int            @default(0)
+  extraCourtHourlyRatePaise  Int            @default(0)
+  expectedPlayingDays        Int            @default(0)
+  averageExtraCourtHoursHundredths Int      @default(0)
+  confirmedPlayerCount       Int            @default(0)
+  totalProjectedExpensePaise Int            @default(0)
+  perPlayerPaise             Int            @default(0)
+  roundingDifferencePaise    Int            @default(0)
+  allocations                Json?
+  createdAt                  DateTime       @default(now())
+  updatedAt                  DateTime       @updatedAt
+  monthlyFinance             MonthlyFinance @relation(fields: [monthlyFinanceId], references: [id], onDelete: Cascade)
+}
+
+model MonthlyPlayerSettlement {
+  id                         String         @id @default(cuid())
+  monthlyFinanceId           String
+  userId                     String
+  participationStatus        String
+  openingBalancePaise        Int            @default(0)
+  amountPaidPaise            Int            @default(0)
+  actualExpensePaise         Int            @default(0)
+  refundsPaise               Int            @default(0)
+  closingBalancePaise        Int            @default(0)
+  nextMonthProjectedPaise    Int            @default(0)
+  nextMonthPayablePaise      Int            @default(0)
+  refundPayablePaise         Int            @default(0)
+  status                     String         @default("draft")
+  snapshot                   Json
+  createdAt                  DateTime       @default(now())
+  updatedAt                  DateTime       @updatedAt
+  monthlyFinance             MonthlyFinance @relation(fields: [monthlyFinanceId], references: [id], onDelete: Cascade)
+  user                       User           @relation(fields: [userId], references: [id])
+
+  @@unique([monthlyFinanceId, userId])
+}
+
+model Payment {
+  id                     String         @id @default(cuid())
+  monthlyFinanceId       String
+  userId                 String?
+  playerName             String
+  amountPaise            Int
+  paymentDate            DateTime
+  paymentMethod          String
+  transactionReference   String?
+  status                 String         @default("received")
+  remarks                String?
+  idempotencyKey         String?        @unique
+  createdById            String
+  createdAt              DateTime       @default(now())
+  updatedAt              DateTime       @updatedAt
+  monthlyFinance         MonthlyFinance @relation(fields: [monthlyFinanceId], references: [id], onDelete: Cascade)
+  user                   User?          @relation(fields: [userId], references: [id])
+}
+
+model Refund {
+  id                     String         @id @default(cuid())
+  monthlyFinanceId       String
+  userId                 String
+  amountPaise            Int
+  status                 String         @default("pending")
+  refundDate             DateTime?
+  paymentMethod          String?
+  transactionReference   String?
+  approvedById           String?
+  processedById          String?
+  remarks                String?
+  createdAt              DateTime       @default(now())
+  updatedAt              DateTime       @updatedAt
+  monthlyFinance         MonthlyFinance @relation(fields: [monthlyFinanceId], references: [id], onDelete: Cascade)
+  user                   User           @relation(fields: [userId], references: [id])
+
+  @@unique([monthlyFinanceId, userId])
+}
+
+model MonthlySettlementHistory {
+  id                     String         @id @default(cuid())
+  monthlyFinanceId       String
+  status                 String
+  reason                 String?
+  snapshot               Json
+  changedById            String
+  createdAt              DateTime       @default(now())
+  monthlyFinance         MonthlyFinance @relation(fields: [monthlyFinanceId], references: [id], onDelete: Cascade)
+}
+
+model FinanceAuditLog {
+  id                     String         @id @default(cuid())
+  entityType             String
+  entityId               String
+  action                 String
+  actorId                String
+  before                 Json?
+  after                  Json?
+  reason                 String?
+  createdAt              DateTime       @default(now())
+
+  @@index([entityType, entityId])
 }

@@ -55,4 +55,25 @@ describe('SiteContentService', () => {
       'tagline must be a non-empty string',
     );
   });
+
+  it('stores and returns an uploaded homepage image', async () => {
+    const content = await service.uploadImage({
+      buffer: Buffer.from('image'),
+      mimetype: 'image/png',
+      originalname: 'homepage.png',
+      size: 5,
+    });
+
+    expect(content.heroImageUrl).toBe(
+      'data:image/png;base64,aW1hZ2U=',
+    );
+    expect(upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        update: expect.objectContaining({
+          heroImageBytes: expect.any(Uint8Array),
+          heroImageMime: 'image/png',
+        }),
+      }),
+    );
+  });
 });

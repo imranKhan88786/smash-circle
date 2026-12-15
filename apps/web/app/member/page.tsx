@@ -2,7 +2,12 @@
 
 import { FormEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { API_BASE_URL, SessionRecord, TournamentRecord } from '../api';
+import {
+  API_BASE_URL,
+  DailyGameRecord,
+  SessionRecord,
+  TournamentRecord,
+} from '../api';
 
 type MemberProfile = {
   id: string;
@@ -21,6 +26,7 @@ export default function MemberPage() {
   const [member, setMember] = useState<MemberProfile | null>(null);
   const [sessions, setSessions] = useState<SessionRecord[]>([]);
   const [tournaments, setTournaments] = useState<TournamentRecord[]>([]);
+  const [dailyGames, setDailyGames] = useState<DailyGameRecord[]>([]);
   const [registrations, setRegistrations] = useState<Registration[]>([]);
   const [isRegistering, setIsRegistering] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -44,9 +50,12 @@ export default function MemberPage() {
         headers: { Authorization: `Bearer ${token}` },
       }),
       fetch(`${API_BASE_URL}/public/tournaments`),
+      fetch(`${API_BASE_URL}/daily-games`, {
+        headers: { Authorization: `Bearer ${token}` },
+      }),
     ])
-      .then(async ([profileResponse, sessionsResponse, registrationsResponse, tournamentsResponse]) => {
-        if (!profileResponse.ok || !sessionsResponse.ok || !registrationsResponse.ok || !tournamentsResponse.ok) {
+      .then(async ([profileResponse, sessionsResponse, registrationsResponse, tournamentsResponse, dailyGamesResponse]) => {
+        if (!profileResponse.ok || !sessionsResponse.ok || !registrationsResponse.ok || !tournamentsResponse.ok || !dailyGamesResponse.ok) {
           throw new Error('Your sign-in has expired. Please sign in again.');
         }
         const profile: MemberProfile = await profileResponse.json();
@@ -58,6 +67,7 @@ export default function MemberPage() {
         setSessions(await sessionsResponse.json());
         setRegistrations(await registrationsResponse.json());
         setTournaments(await tournamentsResponse.json());
+        setDailyGames(await dailyGamesResponse.json());
       })
       .catch((loadError) => {
         localStorage.removeItem('smash-circle-token');
@@ -196,6 +206,38 @@ export default function MemberPage() {
               );
             })}
           </div>
+        </section>
+        <section className="sessions-panel" aria-labelledby="member-daily-games-title">
+          <div className="sessions-header">
+            <div>
+              <span className="eyebrow">Daily game attendance</span>
+              <h2 id="member-daily-games-title">Players by day</h2>
+            </div>
+            <span className="session-count">{dailyGames.length} games</span>
+          </div>
+          {dailyGames.length === 0 ? (
+            <p className="empty-state">No daily game attendance has been recorded.</p>
+          ) : (
+            <div className="session-list">
+              {dailyGames.map((dailyGame) => (
+                <article className="session-row" key={dailyGame.id}>
+                  <div className="session-details">
+                    <div className="session-title-row">
+                      <h3>
+                        {new Intl.DateTimeFormat(undefined, {
+                          dateStyle: 'full',
+                        }).format(new Date(dailyGame.gameDate))}
+                      </h3>
+                      <span className="session-status">
+                        {dailyGame.players.length} attendees
+                      </span>
+                    </div>
+                    <p>{dailyGame.gameTime}</p>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
         </section>
         <section className="sessions-panel" aria-labelledby="member-tournaments-title">
           <div className="sessions-header">

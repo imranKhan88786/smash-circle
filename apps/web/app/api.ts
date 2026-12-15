@@ -8,6 +8,7 @@ export type SiteContent = {
   announcement: string;
   status: string;
   schedule: string;
+  heroImageUrl: string | null;
 };
 
 export type SessionRecord = {
@@ -64,4 +65,5 @@ export const defaultContent: SiteContent = {
   announcement: 'Tournament info: Saturday doubles is open for sign-ups.',
   status: 'Open for play',
   schedule: 'Upcoming sessions',
+  heroImageUrl: null,
 };

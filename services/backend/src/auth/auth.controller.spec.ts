@@ -20,7 +20,7 @@ describe('AuthController', () => {
         fullName: 'Imran Admin',
         role: UserRole.ADMIN,
         status: 'active',
-        passwordHash: hashPassword('admin'),
+        passwordHash: hashPassword('imran'),
         createdAt: new Date('2026-11-05T12:00:00.000Z'),
       },
     ];
@@ -51,9 +51,12 @@ describe('AuthController', () => {
           return user;
         }),
         findUnique: jest.fn(async ({ where }) => users.find((user) => user.id === where.id) ?? null),
-        upsert: jest.fn(async ({ where, create }) => {
+        upsert: jest.fn(async ({ where, create, update }) => {
           const existing = users.find((user) => user.email === where.email || user.username === where.username);
-          if (existing) return existing;
+          if (existing) {
+            Object.assign(existing, update);
+            return existing;
+          }
           const user = {
             id: `user-${users.length + 1}`,
             ...create,
@@ -107,9 +110,11 @@ describe('AuthController', () => {
   });
 
   it('accepts the seeded admin username and password for local web access', async () => {
+    await authService.onModuleInit();
+
     const result = await authService.login({
       email: 'imran',
-      password: 'admin',
+      password: 'imran',
     });
 
     expect(result).toEqual(
@@ -121,5 +126,47 @@ describe('AuthController', () => {
         }),
       }),
     );
+  });
+
+  it('provisions every requested player account with a matching login', async () => {
+    await authService.onModuleInit();
+
+    const names = [
+      'Reshma',
+      'Vijay',
+      'Archit',
+      'Rajeev',
+      'Anoop',
+      'Pankaj',
+      'Yuvi',
+      'Jagadeesh',
+      'Meghana',
+      'Fazil',
+      'Ravi',
+      'Santosh',
+      'Santu',
+      'Thasvanth',
+      'Sukumar',
+      'Anusha',
+    ];
+
+    expect(users).toHaveLength(17);
+    for (const name of names) {
+      const username = name.toLowerCase();
+      const result = await authService.login({
+        email: username,
+        password: username,
+      });
+      expect(result.user).toEqual(
+        expect.objectContaining({
+          username,
+          fullName: name,
+          role:
+            name === 'Reshma' || name === 'Santosh' || name === 'Santu'
+              ? UserRole.ADMIN
+              : UserRole.MEMBER,
+        }),
+      );
+    }
   });
 });
